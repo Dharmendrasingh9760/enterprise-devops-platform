@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: enterprise-frontend
+  namespace: enterprise
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: enterprise-frontend
+  template:
+    metadata:
+      labels:
+        app: enterprise-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: 274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-frontend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: enterprise-frontend
+  namespace: enterprise
+spec:
+  type: LoadBalancer
+  selector:
+    app: enterprise-frontend
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
