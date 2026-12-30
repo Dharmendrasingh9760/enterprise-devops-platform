@@ -1,439 +1,567 @@
 # Enterprise DevOps Platform
 
-Production-grade CI/CD and GitOps platform using Jenkins, Kubernetes, Helm, Kaniko, AWS EKS, and ArgoCD.
+An end-to-end DevOps project built using **AWS EKS, Kubernetes, Apache Kafka, Strimzi, FastAPI, React, Docker and Amazon ECR**.
 
-## Architecture
+This project demonstrates an event-driven microservices architecture where a React frontend sends order requests to a FastAPI backend. The backend publishes order events to Kafka, and a separate consumer processes those events.
 
-GitHub → Jenkins → Kaniko → Amazon ECR → Helm → AWS EKS → ArgoCD
+## 1. Architecture
 
-## Tech Stack
-
-- Jenkins
-- Kubernetes
-- AWS EKS
-- Docker
-- Kaniko
-- Helm
-- ArgoCD
-- Amazon ECR
-- IAM & RBAC
-
-## Features
-
-- Dynamic Jenkins Kubernetes Agents
-- Frontend & Backend Deployments
-- Docker Image Build & Push
-- GitOps Deployment using ArgoCD
-- Helm-based Kubernetes Deployment
-- EKS Cluster Integration
-- Kubernetes RBAC
-
-## Project Structure
-
-```bash
-enterprise-devops-platform/
-│
-├── frontend/
-├── backend/
-├── enterprise-app/
-├── k8s/rbac/
-└── Jenkinsfile
+```text
+                 User
+                  |
+                  v
+             React Frontend
+                  |
+                  v
+             Nginx Proxy
+                  |
+                  v
+             FastAPI Backend
+                  |
+             Kafka Producer
+                  |
+                  v
+             Apache Kafka
+               (orders)
+                  |
+             Kafka Consumer
+                  |
+                  v
+            Order Processing
 ```
 
-## Jenkins Pipeline Stages
+### Infrastructure
 
-1. Checkout Code
-2. Build Frontend Image
-3. Build Backend Image
-4. Push Images to ECR
-5. Deploy to EKS using Helm
+- AWS EC2 – Management server
+- Amazon EKS – Kubernetes cluster
+- EC2 Managed Node Group – Application workloads
+- Amazon ECR – Docker image registry
+- Amazon EBS – Persistent Kafka storage
+- Strimzi – Kafka operator on Kubernetes
+- GP3 – Kubernetes persistent storage
 
-## Future Enhancements
+## 2. Technology Stack
 
-- SonarQube Integration
-- Trivy Security Scanning
-- Prometheus & Grafana Monitoring
-- Terraform Infrastructure Automation
---------------------------------------------------
---------------------------------------------------
---------------------------------------------------
-**
-Complete Project Flow Explanation**
+| Technology | Purpose |
+|---|---|
+| AWS EC2 | Management server |
+| AWS EKS | Kubernetes orchestration |
+| Docker | Containerization |
+| Amazon ECR | Container image storage |
+| Apache Kafka | Event streaming |
+| Strimzi | Kafka management on Kubernetes |
+| FastAPI | Backend REST API |
+| React | Frontend application |
+| Nginx | Frontend web server and reverse proxy |
+| Kubernetes | Application deployment |
+| EBS CSI Driver | Persistent volume provisioning |
 
-# Enterprise DevOps CI/CD & GitOps Project
+## 3. AWS Configuration
 
-## 1. **Created EC2 Server and Installed Jenkins**
+AWS Region:
 
-We launched an **EC2 instance** and installed **Jenkins** to use it as the CI/CD server.
-
-### Why we used it
-Jenkins automates:
-- Code build
-- Docker image creation
-- Deployment to Kubernetes
-- Complete CI/CD workflow
-
-### If not used
-Everything becomes manual:
-- Manual Docker build
-- Manual deployment
-- No automation
-- No pipeline visibility
-
----
-
-# 2. **Installed Kubernetes and Kubernetes CLI Plugins in Jenkins**
-
-Installed:
-- **Kubernetes Plugin**
-- **Kubernetes CLI Plugin**
-
-### Why we used them
-
-## Kubernetes Plugin
-Used for:
-- Creating dynamic Jenkins agents inside Kubernetes
-- Pod template creation
-- Running build containers dynamically
-
-## Kubernetes CLI Plugin
-Used for:
-- Executing kubectl commands inside Jenkins pipeline
-
-### If not used
-Jenkins cannot:
-- Connect to EKS
-- Create build pods
-- Execute Kubernetes operations
-
----
-
-# 3.** Added IAM Role with ECR and EKS Access**
-
-Attached IAM role to EC2 instance.
-
-Permissions:
-- `AmazonEC2ContainerRegistryFullAccess`
-- `AmazonEKSClusterPolicy`
-
-### Why we used it
-Allows Jenkins server to:
-- Authenticate with AWS
-- Push Docker images to ECR
-- Connect to EKS cluster
-
-### If not used
-Errors:
-- `AccessDeniedException`
-- Cannot push image to ECR
-- kubectl authentication failure
-
----
-
-# 4.** Installed kubectl and AWS CLI**
-
-Installed:
-- **kubectl**
-- **AWS CLI**
-
-### Why we used it
-
-## kubectl
-Used to:
-- Communicate with Kubernetes cluster
-
-## AWS CLI
-Used to:
-- Authenticate with AWS
-- Connect EC2 to EKS
-
-### If not used
-Commands like below will fail:
-
-```bash
-kubectl get pods
-
-aws eks update-kubeconfig \
---region us-east-1 \
---name enterprise-eks-cluster
+```text
+ap-south-1
 ```
 
----
+EKS Cluster:
 
-# 5. **Verified IAM Role Access**
+```text
+enterprise-devops-eks
+```
 
-Command used:
+Node Group:
+
+```text
+enterprise-workers
+```
+
+Instance Type:
+
+```text
+t3.large
+```
+
+Kubernetes Version:
+
+```text
+1.37
+```
+
+Configure AWS CLI:
+
+```bash
+aws configure
+```
+
+Verify AWS identity:
 
 ```bash
 aws sts get-caller-identity
 ```
 
-### Why we used it
-To verify EC2 instance IAM role is working properly.
-
-### If not used
-We may continue setup without proper AWS authentication and later face permission failures.
-
----
-
-# 6. **Connected kubectl to EKS Cluster**
-
-Command used:
+Update kubeconfig:
 
 ```bash
 aws eks update-kubeconfig \
---region us-east-1 \
---name enterprise-eks-cluster
+  --region ap-south-1 \
+  --name enterprise-devops-eks
 ```
 
-Verification:
+Verify cluster:
 
 ```bash
 kubectl get nodes
+kubectl get pods -A
 ```
 
-### Why we used it
-This connects **kubectl** to EKS cluster.
+## 4. EKS Cluster Creation
 
-After this:
-- kubectl commands work
-- Jenkins can deploy to EKS
-
-### If not used
-kubectl cannot communicate with EKS.
-
-Errors:
+Create the cluster using eksctl:
 
 ```bash
-The connection to the server localhost:8080 was refused
+eksctl create cluster \
+  --name enterprise-devops-eks \
+  --region ap-south-1 \
+  --version 1.37 \
+  --nodegroup-name enterprise-workers \
+  --node-type t3.large \
+  --nodes 1 \
+  --nodes-min 1 \
+  --nodes-max 1 \
+  --managed \
+  --node-volume-size 30 \
+  --vpc-nat-mode Disable
 ```
 
----
+## 5. EBS CSI Driver and GP3 Storage
 
-# Jenkins Kubernetes Cloud Setup
-
-# 7. **Added Kubernetes Cloud in Jenkins**
-
-Configured:
-- Kubernetes cloud
-- Pod templates
-- Containers:
-  - `jnlp`
-  - `kaniko`
-  - `helm`
-
-### Why we used them
-
-## jnlp container
-Used for Jenkins agent communication.
-
-### Without this
-Jenkins agent pod cannot connect back to Jenkins master.
-
----
-
-## kaniko container
-Used to build Docker images inside Kubernetes **without Docker daemon**.
-
-### Why important
-EKS worker nodes generally should not expose Docker socket for security reasons.
-
-### If not used
-Docker image build inside Kubernetes becomes difficult or insecure.
-
----
-
-## helm container
-Used for:
-- Kubernetes package deployment
-- `helm upgrade/install` commands
-
-### If not used
-Helm deployments fail.
-
----
-
-# 8. **Added Kubernetes Certificate Key**
-
-Command used:
+Associate the IAM OIDC provider:
 
 ```bash
-kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}'
+eksctl utils associate-iam-oidc-provider \
+  --cluster enterprise-devops-eks \
+  --region ap-south-1 \
+  --approve
 ```
 
-### Why we used it
-Jenkins Kubernetes cloud requires cluster certificate authentication.
-
-### If not added
-Jenkins cannot securely connect to EKS.
-
-Errors:
+Create the EBS CSI driver service account and IAM permissions:
 
 ```bash
-PKIX path building failed
-certificate verify failed
+eksctl create iamserviceaccount \
+  --name ebs-csi-controller-sa \
+  --namespace kube-system \
+  --cluster enterprise-devops-eks \
+  --region ap-south-1 \
+  --role-name AmazonEKS_EBS_CSI_DriverRole \
+  --attach-policy-arn arn:aws:iam::aws:policy/service-role/AmazonEKS_EBS_CSI_DriverPolicy \
+  --approve
 ```
 
----
-
-# 9. **Added RBAC Permissions**
-
-Created RBAC YAML:
-- ServiceAccount
-- ClusterRole
-- ClusterRoleBinding
-
-Permissions:
-- pods
-- nodes
-- namespaces
-
-### Why we used it
-Jenkins Kubernetes plugin requires permissions to:
-- Create pods
-- Delete pods
-- Monitor pods
-- Access namespaces
-
-### If not used
-Errors:
+Install the EBS CSI addon:
 
 ```bash
-Forbidden
-User cannot create pods
-User cannot list namespaces
+eksctl create addon \
+  --name aws-ebs-csi-driver \
+  --cluster enterprise-devops-eks \
+  --region ap-south-1 \
+  --force
 ```
 
-Jenkins dynamic agents will fail.
-
----
-
-# 10. **Created AWS Credentials for Kaniko**
-
-Added:
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
-
-inside Jenkins credentials.
-
-### Why we used it
-Kaniko container requires AWS authentication to push images into ECR.
-
-### If not used
-Errors:
+Create GP3 StorageClass:
 
 ```bash
-DENIED: requested access to the resource is denied
-no basic auth credentials
+kubectl apply -f gp3-storageclass.yaml
 ```
 
-Image push fails.
-
----
-
-# 11. **Added Additional ServiceAccount Access for Helm**
-
-Created:
+Verify:
 
 ```bash
-jenkins-rbac.yaml
+kubectl get storageclass
+kubectl get pods -n kube-system
 ```
 
-Added:
+## 6. Install Strimzi Kafka Operator
 
-```yaml
-serviceAccountName: jenkins
-```
-
-inside pod template.
-
-### Why we used it
-Helm deployment container needs Kubernetes permissions.
-
-### If not used
-Helm commands fail:
+Create Kafka namespace:
 
 ```bash
-forbidden
-cannot create deployments
-cannot create services
+kubectl create namespace kafka
 ```
 
----
+Install Strimzi using Helm:
 
-# Important Kubernetes Plugin Concept
+```bash
+helm install strimzi-cluster-operator \
+  oci://quay.io/strimzi-helm/strimzi-kafka-operator \
+  --version 1.3.1 \
+  --namespace kafka
+```
 
-## Jenkins Kubernetes Plugin does NOT create infrastructure automatically
+Verify:
 
-It only creates:
-- Temporary Jenkins build pods
+```bash
+kubectl get pods -n kafka
+kubectl get crds | grep kafka
+```
 
-ONLY IF:
-- EKS cluster already exists
-- Namespace exists
-- RBAC exists
-- Service accounts exist
+## 7. Kafka Cluster Configuration
 
-### Important Note
-Many beginners misunderstand this point.
+Kafka cluster is deployed using Strimzi and KRaft mode.
 
----
-
-# 12. **Jenkins Build Success**
-
-Pipeline stages executed:
-- Checkout code
-- Build frontend image
-- Build backend image
-- Push images to ECR
-- Deploy using Helm
-
-### Output visible in Jenkins UI
-
-This confirms:
-- CI/CD working successfully
-- ECR integration working
-- EKS deployment working
-
----
-
-# 13. **Installed ArgoCD and Verified Through UI**
-
-Installed ArgoCD in EKS cluster.
-
-### Why we used it
-ArgoCD provides:
-- GitOps deployment
-- Automatic sync
-- Kubernetes deployment monitoring
-- Rollback capability
-
-### Real Production Usage
-Developer pushes code → Git updated → ArgoCD syncs automatically → EKS updated.
-
-### If not used
-Deployment management becomes manual and difficult at scale.
-
----
-
-# Final Architecture Flow
+Configuration file:
 
 ```text
-Developer
-   ↓
-GitHub
-   ↓
-Jenkins Pipeline
-   ↓
-Dynamic Kubernetes Agent Pod
-   ↓
-Kaniko Build
-   ↓
-Amazon ECR
-   ↓
-Helm Deployment
-   ↓
-AWS EKS Cluster
-   ↓
-ArgoCD GitOps Monitoring
+kafka-cluster.yaml
 ```
+
+Apply:
+
+```bash
+kubectl apply -f kafka-cluster.yaml -n kafka
+```
+
+Verify:
+
+```bash
+kubectl get kafka -n kafka
+kubectl get kafkanodepool -n kafka
+kubectl get pods -n kafka
+kubectl get pvc -n kafka
+```
+
+Kafka bootstrap service:
+
+```text
+enterprise-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+```
+
+## 8. Create Kafka Topic
+
+Topic configuration file:
+
+```text
+kafka-topic.yaml
+```
+
+Topic name:
+
+```text
+orders
+```
+
+Apply:
+
+```bash
+kubectl apply -f kafka-topic.yaml
+```
+
+Verify:
+
+```bash
+kubectl get kafkatopic -n kafka
+kubectl describe kafkatopic orders -n kafka
+```
+
+## 9. FastAPI Backend
+
+Backend directory:
+
+```text
+backend/
+```
+
+Main functionality:
+
+- FastAPI REST API
+- Health check endpoint
+- Order creation endpoint
+- Kafka Producer integration
+- JSON event publishing
+
+Install dependencies locally:
+
+```bash
+pip install -r backend/requirements.txt
+```
+
+Build Docker image:
+
+```bash
+docker build -t enterprise-backend:latest ./backend
+```
+
+Backend endpoints:
+
+```text
+GET  /
+GET  /health
+POST /orders
+```
+
+Kafka configuration:
+
+```text
+KAFKA_BOOTSTRAP_SERVERS=enterprise-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092
+```
+
+## 10. Kafka Consumer
+
+Consumer directory:
+
+```text
+consumer/
+```
+
+Consumer responsibilities:
+
+- Subscribe to `orders` topic
+- Receive order events
+- Deserialize JSON messages
+- Process received events
+
+Build image:
+
+```bash
+docker build -t enterprise-consumer:latest ./consumer
+```
+
+## 11. Amazon ECR Configuration
+
+AWS ECR repositories:
+
+```text
+enterprise-backend
+enterprise-consumer
+enterprise-frontend
+```
+
+Login:
+
+```bash
+aws ecr get-login-password --region ap-south-1 | docker login \
+  --username AWS \
+  --password-stdin 274197532294.dkr.ecr.ap-south-1.amazonaws.com
+```
+
+Docker image tags:
+
+```text
+274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-backend:latest
+
+274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-consumer:latest
+
+274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-frontend:latest
+```
+
+Push images:
+
+```bash
+docker push 274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-backend:latest
+
+docker push 274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-consumer:latest
+
+docker push 274197532294.dkr.ecr.ap-south-1.amazonaws.com/enterprise-frontend:latest
+```
+
+## 12. Kubernetes Application Deployment
+
+Application namespace:
+
+```bash
+kubectl create namespace enterprise
+```
+
+Deploy backend and consumer:
+
+```bash
+kubectl apply -f app-deployment.yaml
+```
+
+Deploy frontend:
+
+```bash
+kubectl apply -f frontend-deployment.yaml
+```
+
+Verify deployments:
+
+```bash
+kubectl get deployments -n enterprise
+kubectl get services -n enterprise
+kubectl get pods -n enterprise
+```
+
+## 13. React Frontend and Nginx
+
+Frontend directory:
+
+```text
+frontend/
+```
+
+The React application provides an order submission interface.
+
+Nginx responsibilities:
+
+- Serve React production build
+- Handle frontend routes
+- Reverse proxy API requests to FastAPI
+- Forward `/api/orders` to the backend `/orders` endpoint
+
+Nginx upstream:
+
+```text
+enterprise-backend.enterprise.svc.cluster.local:8000
+```
+
+Frontend Docker image uses a multi-stage build:
+
+1. Node.js builds the React application.
+2. Nginx serves the production build.
+
+## 14. End-to-End Order Testing
+
+Check backend health:
+
+```bash
+kubectl port-forward svc/enterprise-backend 8000:8000 -n enterprise
+```
+
+Open another terminal:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "healthy"
+}
+```
+
+Create an order:
+
+```bash
+curl -X POST http://localhost:8000/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "order_id": "ORD-1001",
+    "product": "Laptop",
+    "amount": 55000
+  }'
+```
+
+Expected response:
+
+```json
+{
+  "message": "Order event published to Kafka",
+  "event": {
+    "event_type": "ORDER_CREATED"
+  }
+}
+```
+
+Check consumer logs:
+
+```bash
+kubectl logs -n enterprise \
+  -l app=enterprise-consumer \
+  --all-pods=true \
+  --prefix=true \
+  --tail=100
+```
+
+The consumer should display the received order event.
+
+## 15. Useful Kubernetes Commands
+
+View all pods:
+
+```bash
+kubectl get pods -A
+```
+
+View all services:
+
+```bash
+kubectl get svc -A
+```
+
+View deployments:
+
+```bash
+kubectl get deployments -A
+```
+
+View persistent volumes:
+
+```bash
+kubectl get pv
+kubectl get pvc -A
+```
+
+View Kafka resources:
+
+```bash
+kubectl get kafka,kafkanodepool,kafkatopic -n kafka
+```
+
+View application logs:
+
+```bash
+kubectl logs deployment/enterprise-backend -n enterprise
+
+kubectl logs deployment/enterprise-consumer -n enterprise
+
+kubectl logs deployment/enterprise-frontend -n enterprise
+```
+
+## 16. GitHub Repository
+
+Repository:
+
+https://github.com/Dharmendrasingh9760/enterprise-devops-platform
+
+Push code:
+
+```bash
+git add .
+git commit -m "Update enterprise DevOps platform documentation"
+git push origin main
+```
+
+## 17. Future Improvements
+
+- GitHub Actions CI/CD pipeline
+- Automated Docker builds
+- Automatic ECR image publishing
+- Automated EKS deployments
+- Multiple Kafka consumers
+- Kafka UI
+- Prometheus and Grafana monitoring
+- Kubernetes autoscaling
+- Ingress and TLS configuration
+- High availability and production hardening
+
+## 18. Important Notes
+
+This is a learning and demonstration environment with a single EKS worker and a single Kafka broker. It is not a highly available production deployment.
+
+AWS EKS, EC2, EBS and Load Balancer resources may incur charges. Review AWS resources and costs when the project is not in use.
+
+Never commit AWS credentials, private keys, passwords or Kubernetes secrets to GitHub.
+
+---
+
+**Project:** Enterprise DevOps Platform  
+**Cloud Provider:** AWS  
+**Region:** ap-south-1  
+**Orchestration:** Amazon EKS  
+**Messaging:** Apache Kafka with Strimzi  
+**Backend:** FastAPI  
+**Frontend:** React  
+**Container Registry:** Amazon ECR
